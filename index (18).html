@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>草サッカー ポジション管理</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --green:#2e7d32;
+    --green-dark:#1b5e20;
+    --accent:#ff9800;
+    --bg:#f4f6f5;
+    --card:#ffffff;
+    --text:#1c1c1c;
+    --muted:#6b7280;
+    --border:#e2e5e3;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;
+    background:var(--bg); color:var(--text);
+  }
+  header{
+    background:var(--green-dark); color:#fff; padding:14px 16px;
+    position:sticky; top:0; z-index:10;
+  }
+  header h1{margin:0; font-size:17px; font-weight:600;}
+  .tabs{display:flex; gap:0; margin-top:10px;}
+  .tab-btn{
+    flex:1; padding:10px 0; text-align:center; background:rgba(255,255,255,0.12);
+    color:#fff; border:none; border-radius:8px; margin-right:6px; font-size:14px; font-weight:600;
+    cursor:pointer;
+  }
+  .tab-btn:last-child{margin-right:0;}
+  .tab-btn.active{background:#fff; color:var(--green-dark);}
+  main{max-width:520px; margin:0 auto; padding:14px 14px 60px;}
+  section{display:none;}
+  section.active{display:block;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;}
+  h2{font-size:15px; margin:0 0 10px; color:var(--green-dark);}
+  label{display:block; font-size:12px; color:var(--muted); margin:8px 0 4px;}
+  input[type=text], select{
+    width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:8px; font-size:14px; background:#fafafa;
+  }
+  .row{display:flex; gap:8px;}
+  .row > *{flex:1;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;}
+  .chip{
+    padding:6px 12px; border-radius:16px; border:1px solid var(--border); background:#fafafa;
+    font-size:12px; cursor:pointer; user-select:none;
+  }
+  .chip.selected{background:var(--green); color:#fff; border-color:var(--green);}
+  button.primary{
+    width:100%; padding:11px; border:none; border-radius:8px; background:var(--green); color:#fff;
+    font-size:14px; font-weight:600; margin-top:12px; cursor:pointer;
+  }
+  button.secondary{
+    padding:9px 14px; border:1px solid var(--green); border-radius:8px; background:#fff; color:var(--green-dark);
+    font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .summary{font-size:13px; color:var(--muted); margin-bottom:10px;}
+  .summary b{color:var(--text);}
+  .member-list{display:flex; flex-direction:column; gap:8px;}
+  .member-row{
+    display:flex; align-items:center; justify-content:space-between; padding:10px; border:1px solid var(--border);
+    border-radius:10px; background:#fafafa;
+  }
+  .member-row .info{font-size:13px;}
+  .member-row .info .name{font-weight:600; font-size:14px;}
+  .member-row .meta{color:var(--muted); font-size:11px; margin-top:2px;}
+  .att-btns{display:flex; gap:4px;}
+  .att-btn{padding:5px 9px; font-size:11px; border-radius:14px; border:1px solid var(--border); background:#fff; cursor:pointer;}
+  .att-btn.yes.on{background:#2e7d32; color:#fff; border-color:#2e7d32;}
+  .att-btn.maybe.on{background:#f9a825; color:#fff; border-color:#f9a825;}
+  .att-btn.no.on{background:#9e9e9e; color:#fff; border-color:#9e9e9e;}
+  .row-actions{display:flex; gap:6px; margin-left:8px;}
+  .icon-btn{border:none; background:none; font-size:15px; cursor:pointer; padding:4px;}
+  .format-select{display:flex; gap:6px; margin-bottom:10px;}
+  .format-btn{flex:1; padding:9px 0; text-align:center; border-radius:8px; border:1px solid var(--border); background:#fafafa; font-size:13px; cursor:pointer;}
+  .format-btn.active{background:var(--green); color:#fff; border-color:var(--green);}
+  .pitch-wrap{background:#3a9143; border-radius:10px; position:relative; aspect-ratio:3/4; overflow:hidden; margin-bottom:10px;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.18) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(255,255,255,0.18) 2px, transparent 2px);
+    background-size:100% 33.33%, 33.33% 100%;
+    border:3px solid rgba(255,255,255,0.5);
+  }
+  .pitch-center-line{position:absolute; left:0; right:0; top:50%; height:2px; background:rgba(255,255,255,0.5);}
+  .pitch-center-circle{position:absolute; left:50%; top:50%; width:70px; height:70px; margin:-35px 0 0 -35px; border:2px solid rgba(255,255,255,0.5); border-radius:50%;}
+  .slot{
+    position:absolute; width:64px; height:56px; margin-left:-32px; margin-top:-28px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .slot .dot{
+    width:40px; height:40px; border-radius:50%; background:#fff; border:2px solid var(--green-dark);
+    display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--green-dark);
+    position:relative;
+  }
+  .slot.empty .dot{background:rgba(255,255,255,0.35); border-style:dashed; color:#fff;}
+  .slot.selected .dot{outline:3px solid var(--accent);}
+  .slot .name{font-size:10px; color:#fff; margin-top:2px; max-width:70px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 2px rgba(0,0,0,0.6);}
+  .bench{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .bench-chip{
+    padding:7px 12px; border-radius:16px; border:1px solid var(--border); background:#fafafa; font-size:12px; cursor:pointer;
+  }
+  .bench-chip.selected{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .hint{font-size:11px; color:var(--muted); margin-top:8px; line-height:1.5;}
+  .output-box{white-space:pre-wrap; font-size:12px; background:#fafafa; border:1px solid var(--border); border-radius:8px; padding:10px; margin-top:8px; line-height:1.6;}
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#222; color:#fff; padding:9px 16px;
+    border-radius:20px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s;
+  }
+  .toast.show{opacity:0.95;}
+  .empty-note{font-size:12px; color:var(--muted); text-align:center; padding:16px 0;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚽ 草サッカー メンバー・ポジション管理</h1>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="members">メンバー</button>
+    <button class="tab-btn" data-tab="position">ポジション</button>
+    <button class="tab-btn" data-tab="output">共有・出力</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===== メンバータブ ===== -->
+  <section id="tab-members" class="active">
+    <div class="card">
+      <h2 id="form-title">メンバーを追加</h2>
+      <label>名前</label>
+      <input type="text" id="m-name" placeholder="例）山田太郎">
+
+      <label>得意ポジション（複数選択可）</label>
+      <div class="chips" id="m-positions">
+        <div class="chip" data-pos="GK">GK</div>
+        <div class="chip" data-pos="DF">DF</div>
+        <div class="chip" data-pos="MF">MF</div>
+        <div class="chip" data-pos="FW">FW</div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>利き足</label>
+          <select id="m-foot">
+            <option value="R">右</option>
+            <option value="L">左</option>
+            <option value="B">両方</option>
+          </select>
+        </div>
+        <div>
+          <label>レベル感</label>
+          <select id="m-level">
+            <option value="1">1（初心者）</option>
+            <option value="2">2</option>
+            <option value="3" selected>3（標準）</option>
+            <option value="4">4</option>
+            <option value="5">5（上級者）</option>
+          </select>
+        </div>
+      </div>
+
+      <label>出席</label>
+      <div class="att-btns" id="m-attendance">
+        <div class="att-btn yes on" data-att="yes">出席</div>
+        <div class="att-btn maybe" data-att="maybe">未定</div>
+        <div class="att-btn no" data-att="no">欠席</div>
+      </div>
+
+      <button class="primary" id="m-save">追加する</button>
+      <button class="secondary" id="m-cancel" style="display:none; margin-top:8px; width:100%;">編集をキャンセル</button>
+    </div>
+
+    <div class="card">
+      <h2>メンバー一覧</h2>
+      <div class="summary" id="m-summary">出席: 0人 / 全0人</div>
+      <div class="member-list" id="m-list"></div>
+      <div class="empty-note" id="m-empty">まだメンバーが登録されていません</div>
+    </div>
+  </section>
+
+  <!-- ===== ポジションタブ ===== -->
+  <section id="tab-position">
+    <div class="card">
+      <h2>ピッチ形式</h2>
+      <div class="format-select" id="format-select">
+        <div class="format-btn" data-format="5">フットサル(5人)</div>
+        <div class="format-btn" data-format="8">8人制</div>
+        <div class="format-btn active" data-format="11">11人制</div>
+      </div>
+      <div class="format-select" id="formation-select"></div>
+      <button class="primary" id="auto-assign">自動割り当て</button>
+      <div class="hint">タップで選手を選択→別の枠をタップすると入れ替わります。枠の「×」でベンチに戻せます。</div>
+    </div>
+
+    <div class="card">
+      <h2>ピッチ</h2>
+      <div class="pitch-wrap" id="pitch"></div>
+      <h2 style="margin-top:14px;">ベンチ（出席で未配置）</h2>
+      <div class="bench" id="bench"></div>
+    </div>
+  </section>
+
+  <!-- ===== 出力タブ ===== -->
+  <section id="tab-output">
+    <div class="card">
+      <h2>画像として保存</h2>
+      <div class="hint">現在のフォーメーションを画像化してダウンロードします。LINEなどにそのまま貼り付けられます。</div>
+      <button class="primary" id="export-image">画像をダウンロード</button>
+    </div>
+    <div class="card">
+      <h2>テキストで共有</h2>
+      <div class="output-box" id="output-text">メンバーを配置すると、ここにオーダー表が表示されます。</div>
+      <button class="secondary" id="copy-text" style="margin-top:10px;">テキストをコピー</button>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== フォーメーション定義 ===================== */
+const FORMATIONS = {
+  "5": {
+    "22": { name: "2-2", slots: [
+      { id:"gk",  line:"GK", label:"GK", x:50, y:90 },
+      { id:"df1", line:"DF", label:"DF", x:25, y:63 },
+      { id:"df2", line:"DF", label:"DF", x:75, y:63 },
+      { id:"fw1", line:"FW", label:"FW", x:25, y:28 },
+      { id:"fw2", line:"FW", label:"FW", x:75, y:28 },
+    ]}
+  },
+  "8": {
+    "331": { name: "3-3-1", slots: [
+      { id:"gk",  line:"GK", label:"GK", x:50, y:92 },
+      { id:"df1", line:"DF", label:"DF", x:20, y:72 },
+      { id:"df2", line:"DF", label:"DF", x:50, y:72 },
+      { id:"df3", line:"DF", label:"DF", x:80, y:72 },
+      { id:"mf1", line:"MF", label:"MF", x:20, y:46 },
+      { id:"mf2", line:"MF", label:"MF", x:50, y:46 },
+      { id:"mf3", line:"MF", label:"MF", x:80, y:46 },
+      { id:"fw1", line:"FW", label:"FW", x:50, y:18 },
+    ]}
+  },
+  "11": {
+    "442": { name: "4-4-2", slots: [
+      { id:"gk",  line:"GK", label:"GK", x:50, y:93 },
+      { id:"df1", line:"DF", label:"DF", x:15, y:75 },
+      { id:"df2", line:"DF", label:"DF", x:38, y:78 },
+      { id:"df3", line:"DF", label:"DF", x:62, y:78 },
+      { id:"df4", line:"DF", label:"DF", x:85, y:75 },
+      { id:"mf1", line:"MF", label:"MF", x:15, y:50 },
+      { id:"mf2", line:"MF", label:"MF", x:38, y:52 },
+      { id:"mf3", line:"MF", label:"MF", x:62, y:52 },
+      { id:"mf4", line:"MF", label:"MF", x:85, y:50 },
+      { id:"fw1", line:"FW", label:"FW", x:36, y:20 },
+      { id:"fw2", line:"FW", label:"FW", x:64, y:20 },
+    ]},
+    "433": { name: "4-3-3", slots: [
+      { id:"gk",  line:"GK", label:"GK", x:50, y:93 },
+      { id:"df1", line:"DF", label:"DF", x:15, y:75 },
+      { id:"df2", line:"DF", label:"DF", x:38, y:78 },
+      { id:"df3", line:"DF", label:"DF", x:62, y:78 },
+      { id:"df4", line:"DF", label:"DF", x:85, y:75 },
+      { id:"mf1", line:"MF", label:"MF", x:25, y:50 },
+      { id:"mf2", line:"MF", label:"MF", x:50, y:52 },
+      { id:"mf3", line:"MF", label:"MF", x:75, y:50 },
+      { id:"fw1", line:"FW", label:"FW", x:18, y:20 },
+      { id:"fw2", line:"FW", label:"FW", x:50, y:16 },
+      { id:"fw3", line:"FW", label:"FW", x:82, y:20 },
+    ]}
+  }
+};
+
+/* ===================== 状態 ===================== */
+const STORAGE_KEY = "soccerAppState_v1";
+
+let state = {
+  members: [],
+  format: "11",
+  formationKey: "442",
+  assignment: {},   // slotId -> memberId
+  editingId: null,
+  selected: null    // { type:'slot'|'bench', id }
+};
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      state.members = parsed.members || [];
+      state.format = parsed.format || "11";
+      state.formationKey = parsed.formationKey || Object.keys(FORMATIONS[state.format])[0];
+      state.assignment = parsed.assignment || {};
+    }
+  }catch(e){ console.warn("failed to load state", e); }
+}
+function saveState(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    members: state.members,
+    format: state.format,
+    formationKey: state.formationKey,
+    assignment: state.assignment
+  }));
+}
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function currentFormation(){
+  return FORMATIONS[state.format][state.formationKey];
+}
+
+/* ===================== タブ切り替え ===================== */
+document.querySelectorAll(".tab-btn").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll("main > section").forEach(s=>s.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-"+btn.dataset.tab).classList.add("active");
+    if(btn.dataset.tab === "position") renderPosition();
+    if(btn.dataset.tab === "output") renderOutput();
+  });
+});
+
+/* ===================== メンバー登録フォーム ===================== */
+let formPositions = new Set();
+let formAttendance = "yes";
+
+document.getElementById("m-positions").addEventListener("click", (e)=>{
+  const chip = e.target.closest(".chip");
+  if(!chip) return;
+  const pos = chip.dataset.pos;
+  if(formPositions.has(pos)){ formPositions.delete(pos); chip.classList.remove("selected"); }
+  else { formPositions.add(pos); chip.classList.add("selected"); }
+});
+
+document.getElementById("m-attendance").addEventListener("click", (e)=>{
+  const btn = e.target.closest(".att-btn");
+  if(!btn) return;
+  formAttendance = btn.dataset.att;
+  document.querySelectorAll("#m-attendance .att-btn").forEach(b=>b.classList.remove("on"));
+  btn.classList.add("on");
+});
+
+function resetForm(){
+  document.getElementById("m-name").value = "";
+  formPositions = new Set();
+  document.querySelectorAll("#m-positions .chip").forEach(c=>c.classList.remove("selected"));
+  document.getElementById("m-foot").value = "R";
+  document.getElementById("m-level").value = "3";
+  formAttendance = "yes";
+  document.querySelectorAll("#m-attendance .att-btn").forEach(b=>b.classList.remove("on"));
+  document.querySelector('#m-attendance .att-btn[data-att="yes"]').classList.add("on");
+  state.editingId = null;
+  document.getElementById("form-title").textContent = "メンバーを追加";
+  document.getElementById("m-save").textContent = "追加する";
+  document.getElementById("m-cancel").style.display = "none";
+}
+
+document.getElementById("m-save").addEventListener("click", ()=>{
+  const name = document.getElementById("m-name").value.trim();
+  if(!name){ showToast("名前を入力してください"); return; }
+  const foot = document.getElementById("m-foot").value;
+  const level = parseInt(document.getElementById("m-level").value, 10);
+  const positions = Array.from(formPositions);
+  if(positions.length === 0){ showToast("得意ポジションを1つ以上選んでください"); return; }
+
+  if(state.editingId){
+    const m = state.members.find(x=>x.id === state.editingId);
+    Object.assign(m, { name, foot, level, positions, attendance: formAttendance });
+  } else {
+    state.members.push({ id: uid(), name, foot, level, positions, attendance: formAttendance });
+  }
+  saveState();
+  resetForm();
+  renderMembers();
+  showToast("保存しました");
+});
+
+document.getElementById("m-cancel").addEventListener("click", resetForm);
+
+function editMember(id){
+  const m = state.members.find(x=>x.id===id);
+  if(!m) return;
+  state.editingId = id;
+  document.getElementById("m-name").value = m.name;
+  formPositions = new Set(m.positions);
+  document.querySelectorAll("#m-positions .chip").forEach(c=>{
+    c.classList.toggle("selected", formPositions.has(c.dataset.pos));
+  });
+  document.getElementById("m-foot").value = m.foot;
+  document.getElementById("m-level").value = String(m.level);
+  formAttendance = m.attendance;
+  document.querySelectorAll("#m-attendance .att-btn").forEach(b=>{
+    b.classList.toggle("on", b.dataset.att === m.attendance);
+  });
+  document.getElementById("form-title").textContent = "メンバーを編集";
+  document.getElementById("m-save").textContent = "更新する";
+  document.getElementById("m-cancel").style.display = "block";
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function deleteMember(id){
+  state.members = state.members.filter(x=>x.id!==id);
+  Object.keys(state.assignment).forEach(slot=>{
+    if(state.assignment[slot] === id) delete state.assignment[slot];
+  });
+  saveState();
+  renderMembers();
+}
+
+function setAttendance(id, att){
+  const m = state.members.find(x=>x.id===id);
+  if(!m) return;
+  m.attendance = att;
+  if(att !== "yes"){
+    Object.keys(state.assignment).forEach(slot=>{
+      if(state.assignment[slot] === id) delete state.assignment[slot];
+    });
+  }
+  saveState();
+  renderMembers();
+}
+
+const FOOT_LABEL = { R:"右利き", L:"左利き", B:"両利き" };
+const ATT_LABEL = { yes:"出席", maybe:"未定", no:"欠席" };
+
+function renderMembers(){
+  const list = document.getElementById("m-list");
+  const empty = document.getElementById("m-empty");
+  list.innerHTML = "";
+  empty.style.display = state.members.length ? "none" : "block";
+
+  state.members.forEach(m=>{
+    const row = document.createElement("div");
+    row.className = "member-row";
+    row.innerHTML = `
+      <div class="info">
+        <div class="name">${escapeHtml(m.name)}</div>
+        <div class="meta">${m.positions.join("/")} ・ ${FOOT_LABEL[m.foot]} ・ Lv.${m.level}</div>
+      </div>
+    `;
+    const attWrap = document.createElement("div");
+    attWrap.className = "att-btns";
+    ["yes","maybe","no"].forEach(att=>{
+      const b = document.createElement("div");
+      b.className = "att-btn " + att + (m.attendance===att ? " on":"");
+      b.textContent = ATT_LABEL[att];
+      b.addEventListener("click", ()=>setAttendance(m.id, att));
+      attWrap.appendChild(b);
+    });
+    const actions = document.createElement("div");
+    actions.className = "row-actions";
+    actions.innerHTML = `<button class="icon-btn" title="編集">✏️</button><button class="icon-btn" title="削除">🗑️</button>`;
+    actions.children[0].addEventListener("click", ()=>editMember(m.id));
+    actions.children[1].addEventListener("click", ()=>{
+      if(confirm(m.name + " を削除しますか？")) deleteMember(m.id);
+    });
+
+    const right = document.createElement("div");
+    right.style.display = "flex";
+    right.style.alignItems = "center";
+    right.appendChild(attWrap);
+    right.appendChild(actions);
+
+    row.appendChild(right);
+    list.appendChild(row);
+  });
+
+  const attending = state.members.filter(m=>m.attendance==="yes").length;
+  document.getElementById("m-summary").textContent = `出席: ${attending}人 / 全${state.members.length}人`;
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ===================== ポジションタブ ===================== */
+document.getElementById("format-select").addEventListener("click", (e)=>{
+  const btn = e.target.closest(".format-btn");
+  if(!btn) return;
+  state.format = btn.dataset.format;
+  state.formationKey = Object.keys(FORMATIONS[state.format])[0];
+  state.assignment = {};
+  state.selected = null;
+  saveState();
+  renderPosition();
+});
+
+function renderFormationSelect(){
+  const wrap = document.getElementById("formation-select");
+  const options = FORMATIONS[state.format];
+  wrap.innerHTML = "";
+  Object.keys(options).forEach(key=>{
+    const btn = document.createElement("div");
+    btn.className = "format-btn" + (key===state.formationKey ? " active":"");
+    btn.textContent = options[key].name;
+    btn.addEventListener("click", ()=>{
+      state.formationKey = key;
+      state.assignment = {};
+      state.selected = null;
+      saveState();
+      renderPosition();
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+function memberName(id){
+  const m = state.members.find(x=>x.id===id);
+  return m ? m.name : "";
+}
+
+function renderPosition(){
+  document.querySelectorAll("#format-select .format-btn").forEach(b=>{
+    b.classList.toggle("active", b.dataset.format === state.format);
+  });
+  renderFormationSelect();
+
+  const pitch = document.getElementById("pitch");
+  pitch.innerHTML = `<div class="pitch-center-line"></div><div class="pitch-center-circle"></div>`;
+
+  const formation = currentFormation();
+  formation.slots.forEach(slot=>{
+    const memberId = state.assignment[slot.id];
+    const el = document.createElement("div");
+    el.className = "slot" + (memberId ? "" : " empty") +
+      (state.selected && state.selected.type==="slot" && state.selected.id===slot.id ? " selected" : "");
+    el.style.left = slot.x + "%";
+    el.style.top = slot.y + "%";
+    const dotLabel = memberId ? initials(memberName(memberId)) : slot.label;
+    el.innerHTML = `<div class="dot">${dotLabel}${memberId? `<span style="position:absolute;top:-8px;right:-8px;background:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;line-height:16px;color:#c62828;border:1px solid #c62828;cursor:pointer;" data-remove="${slot.id}">×</span>`:""}</div><div class="name">${memberId ? escapeHtml(memberName(memberId)) : slot.label}</div>`;
+    el.addEventListener("click", (e)=>{
+      if(e.target.dataset && e.target.dataset.remove){
+        e.stopPropagation();
+        delete state.assignment[slot.id];
+        state.selected = null;
+        saveState();
+        renderPosition();
+        return;
+      }
+      onSlotClick(slot.id);
+    });
+    pitch.appendChild(el);
+  });
+
+  renderBench();
+}
+
+function initials(name){
+  return name.length <= 2 ? name : name.slice(0,2);
+}
+
+function attendingUnassigned(){
+  const assignedIds = new Set(Object.values(state.assignment));
+  return state.members.filter(m=>m.attendance==="yes" && !assignedIds.has(m.id));
+}
+
+function renderBench(){
+  const bench = document.getElementById("bench");
+  bench.innerHTML = "";
+  const list = attendingUnassigned();
+  if(list.length===0){
+    const note = document.createElement("div");
+    note.className = "empty-note";
+    note.textContent = "ベンチは空です";
+    bench.appendChild(note);
+    return;
+  }
+  list.forEach(m=>{
+    const chip = document.createElement("div");
+    chip.className = "bench-chip" + (state.selected && state.selected.type==="bench" && state.selected.id===m.id ? " selected":"");
+    chip.textContent = `${m.name}(${m.positions.join("/")})`;
+    chip.addEventListener("click", ()=>onBenchClick(m.id));
+    bench.appendChild(chip);
+  });
+}
+
+function onSlotClick(slotId){
+  const occupantId = state.assignment[slotId];
+  if(!state.selected){
+    if(occupantId){ state.selected = { type:"slot", id:slotId }; renderPosition(); }
+    return;
+  }
+  if(state.selected.type === "slot" && state.selected.id === slotId){
+    state.selected = null; renderPosition(); return;
+  }
+  if(state.selected.type === "slot"){
+    const otherSlotId = state.selected.id;
+    const a = state.assignment[otherSlotId];
+    const b = state.assignment[slotId];
+    if(b) state.assignment[otherSlotId] = b; else delete state.assignment[otherSlotId];
+    if(a) state.assignment[slotId] = a; else delete state.assignment[slotId];
+  } else if(state.selected.type === "bench"){
+    const benchMemberId = state.selected.id;
+    if(occupantId){
+      // 元の枠の選手はベンチへ（単に割り当てから外す）
+    }
+    state.assignment[slotId] = benchMemberId;
+  }
+  state.selected = null;
+  saveState();
+  renderPosition();
+}
+
+function onBenchClick(memberId){
+  if(state.selected && state.selected.type==="bench" && state.selected.id===memberId){
+    state.selected = null; renderPosition(); return;
+  }
+  state.selected = { type:"bench", id: memberId };
+  renderPosition();
+}
+
+/* ===================== 自動割り当てロジック（レベル分散版） ===================== */
+document.getElementById("auto-assign").addEventListener("click", ()=>{
+  autoAssign();
+  showToast("自動割り当てしました。ドラッグ代わりにタップで微調整できます");
+});
+
+function autoAssign(){
+  const formation = currentFormation();
+  const slots = formation.slots;
+  const attending = state.members.filter(m=>m.attendance==="yes");
+  const newAssignment = {};
+  let pool = [...attending];
+
+  // 1) GK: GKを希望する人を優先（複数いればレベルが高い人）
+  const gkSlots = slots.filter(s=>s.line==="GK");
+  gkSlots.forEach(slot=>{
+    const candidates = pool.filter(m=>m.positions.includes("GK")).sort((a,b)=>b.level-a.level);
+    if(candidates.length){
+      newAssignment[slot.id] = candidates[0].id;
+      pool = pool.filter(m=>m.id!==candidates[0].id);
+    }
+  });
+
+  // 2) DF/MF/FW: レベルが偏らないように、ラインの平均レベルが低い方へ優先的に割り当て
+  const lineOrder = ["DF","MF","FW"];
+  const lineSlots = {};
+  lineOrder.forEach(l=> lineSlots[l] = slots.filter(s=>s.line===l));
+  const lineStats = {};
+  lineOrder.forEach(l=> lineStats[l] = { sum:0, count:0, capacity: lineSlots[l].length });
+
+  const sortedPool = [...pool].sort((a,b)=>b.level-a.level);
+  const leftover = [];
+
+  sortedPool.forEach(member=>{
+    const eligible = lineOrder.filter(l=>
+      member.positions.includes(l) && lineStats[l].count < lineStats[l].capacity
+    );
+    if(eligible.length===0){ leftover.push(member); return; }
+    eligible.sort((a,b)=>{
+      const avgA = lineStats[a].count ? lineStats[a].sum/lineStats[a].count : 0;
+      const avgB = lineStats[b].count ? lineStats[b].sum/lineStats[b].count : 0;
+      return avgA - avgB;
+    });
+    const chosenLine = eligible[0];
+    const slot = lineSlots[chosenLine].find(s=>!newAssignment[s.id]);
+    newAssignment[slot.id] = member.id;
+    lineStats[chosenLine].sum += member.level;
+    lineStats[chosenLine].count += 1;
+  });
+
+  // 3) 埋まらなかった枠は、希望ポジションを問わず残りメンバーで補充（可能な範囲で）
+  const emptySlots = slots.filter(s=>s.line!=="GK" && !newAssignment[s.id]);
+  let remaining = [...leftover];
+  emptySlots.forEach(slot=>{
+    if(remaining.length===0) return;
+    remaining.sort((a,b)=>b.level-a.level);
+    const member = remaining.shift();
+    newAssignment[slot.id] = member.id;
+  });
+
+  state.assignment = newAssignment;
+  state.selected = null;
+  saveState();
+  renderPosition();
+}
+
+/* ===================== 出力タブ ===================== */
+function renderOutput(){
+  const formation = currentFormation();
+  const lines = [`【${formation.name} オーダー表】`];
+  const byLine = { GK:[], DF:[], MF:[], FW:[] };
+  formation.slots.forEach(slot=>{
+    const id = state.assignment[slot.id];
+    byLine[slot.line].push(id ? memberName(id) : "（未定）");
+  });
+  ["GK","DF","MF","FW"].forEach(line=>{
+    if(byLine[line].length){
+      lines.push(`${line}: ${byLine[line].join(" / ")}`);
+    }
+  });
+  const bench = attendingUnassigned().map(m=>m.name);
+  if(bench.length) lines.push(`控え: ${bench.join(" / ")}`);
+  document.getElementById("output-text").textContent = lines.join("\n");
+}
+
+document.getElementById("copy-text").addEventListener("click", ()=>{
+  const text = document.getElementById("output-text").textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    showToast("コピーしました");
+  }).catch(()=>{
+    showToast("コピーに失敗しました");
+  });
+});
+
+document.getElementById("export-image").addEventListener("click", ()=>{
+  const target = document.getElementById("pitch");
+  html2canvas(target, { backgroundColor:null, scale:2 }).then(canvas=>{
+    const link = document.createElement("a");
+    link.download = "formation.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    showToast("画像を保存しました");
+  }).catch(()=>{
+    showToast("画像の生成に失敗しました");
+  });
+});
+
+/* ===================== トースト ===================== */
+let toastTimer = null;
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+
+/* ===================== 初期化 ===================== */
+loadState();
+if(!FORMATIONS[state.format][state.formationKey]){
+  state.formationKey = Object.keys(FORMATIONS[state.format])[0];
+}
+resetForm();
+renderMembers();
+renderPosition();
+</script>
+</body>
+</html>
